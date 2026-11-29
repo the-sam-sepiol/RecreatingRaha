@@ -1,0 +1,17 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "dboost-project"
+version = "0.1.0"
+description = "A dependency-free dBoost reimplementation"
+requires-python = ">=3.10"
+dependencies = []
+
+[project.scripts]
+dboost-project = "dboost_project.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["dboost_project*"]
