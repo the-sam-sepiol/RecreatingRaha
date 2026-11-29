@@ -10,7 +10,7 @@ from dboost_project.values import Cell
 @dataclass(frozen=True, slots=True)
 class Dataset:
     rows: tuple[tuple[Cell, ...], ...]
-    # one Python type per column, like (int, str). Never empty.
+    # one Python type per column, like (int, str), with zero-width tables allowed.
     column_types: tuple[type, ...]
 
     def __post_init__(self) -> None:
@@ -20,6 +20,8 @@ class Dataset:
         if not isinstance(self.column_types, tuple):
             raise ValueError("column_types must be a tuple")
         for index, row in enumerate(self.rows):
+            if not isinstance(row, tuple):
+                raise ValueError(f"row {index} must be a tuple")
             if len(row) != len(self.column_types):
                 raise ValueError(
                     f"row {index} has {len(row)} cells, expected {len(self.column_types)}"
