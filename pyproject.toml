@@ -5,13 +5,21 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "dboost-project"
 version = "0.1.0"
-description = "A dependency-free dBoost reimplementation"
+description = "Raha error detection with a dBoost baseline"
 requires-python = ">=3.10"
-dependencies = []
+dependencies = [
+    "numpy",
+    "pandas",
+    "scipy",
+    "scikit-learn",
+]
+
+[project.optional-dependencies]
+dev = ["pytest"]
 
 [project.scripts]
 dboost-project = "dboost_project.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
-include = ["dboost_project*"]
+include = ["dboost_project*", "raha_project*"]
