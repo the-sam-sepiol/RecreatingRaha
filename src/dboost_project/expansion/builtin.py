@@ -51,10 +51,8 @@ def email_checks(s: str) -> tuple:
 @rule("email_domain", str, ("email domain",))
 def email_domain(s: str) -> tuple:
     match = _EMAIL.match(s)
-    # a dotless address matches the validator but has no extension, and this
-    # raises. Known defect in the reference, reproduced deliberately
-    return ((match.group("ext").lower() if match else "NONE"),)
-
+    #fixes known defect in dboost where addresses like a@local crash the email feature extraction
+    return (match.group("ext").lower() if match and match.group("ext") else "NONE",)
 
 @rule("id", str, ("id",))
 def identity(s: str) -> tuple:
