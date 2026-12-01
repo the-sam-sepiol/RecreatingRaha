@@ -10,9 +10,7 @@ from dboost_project.dataset import Dataset
 from dboost_project.expansion.engine import Expansion
 from dboost_project.io.csv_source import read_csv
 from dboost_project.models.gaussian import Gaussian
-from dboost_project.models.histogram import Histogram, PartitionedHistogram
-from dboost_project.models.mixture import GaussianMixture
-from dboost_project.models.partitioned import PartitionedModel
+from dboost_project.models.histogram import Histogram
 from dboost_project.report import (
     CellBlame,
     DetectionReport,
@@ -23,13 +21,7 @@ from dboost_project.report import (
 from dboost_project.stats.analyzer import DiscreteAnalyzer, StatisticalAnalyzer
 from dboost_project.values import FeatureValue
 
-ModelName = Literal[
-    "histogram",
-    "partitionedhistogram",
-    "gaussian",
-    "mixture",
-    "partitioned",
-]
+ModelName = Literal["histogram", "gaussian"]
 ExpandedRow = tuple[tuple[FeatureValue, ...], ...]
 
 
@@ -40,41 +32,20 @@ class DetectionConfig:
     model: ModelName = "histogram"
     peak_threshold: float = 0.8
     outlier_threshold: float = 0.05
-    jump_threshold: float = 3.0
     max_buckets: int = 8
     fundep_size: int = 2
     corr_threshold: float = 0.7
     gaussian_tolerance: float = 1.5
-    mixture_components: int = 1
-    mixture_cutoff: float = 0.075
 
 
 def _make_pipeline(config: DetectionConfig) -> tuple[object, object]:
-    if config.model in ("histogram", "partitionedhistogram", "partitioned"):
+    if config.model == "histogram":
         analyzer = DiscreteAnalyzer(config.max_buckets, config.fundep_size)
-        if config.model == "histogram":
-            model = Histogram(config.peak_threshold, config.outlier_threshold)
-        elif config.model == "partitionedhistogram":
-            model = PartitionedHistogram(
-                config.jump_threshold,
-                config.peak_threshold,
-                config.outlier_threshold,
-            )
-        else:
-            model = PartitionedModel(
-                lambda: Histogram(config.peak_threshold, config.outlier_threshold)
-            )
-        return analyzer, model
-
-    analyzer = StatisticalAnalyzer(config.corr_threshold)
+        return analyzer, Histogram(config.peak_threshold, config.outlier_threshold)
     if config.model == "gaussian":
-        model = Gaussian(config.gaussian_tolerance)
-    else:
-        model = GaussianMixture(
-            n_components=config.mixture_components,
-            cutoff=config.mixture_cutoff,
-        )
-    return analyzer, model
+        analyzer = StatisticalAnalyzer(config.corr_threshold)
+        return analyzer, Gaussian(config.gaussian_tolerance)
+    raise ValueError(f"unsupported model: {config.model!r}")
 
 
 def _prepend_hints(row: ExpandedRow, hints: tuple[tuple[tuple[int, int], ...], ...]) -> ExpandedRow:
@@ -96,7 +67,6 @@ def _source_features(
 def _histogram_evidence(
     model: object,
     model_reference: tuple[int, int],
-    hinted_row: ExpandedRow,
 ) -> HistogramEvidence | None:
     field_id, feature_id = model_reference
     if isinstance(model, Histogram):
@@ -106,17 +76,6 @@ def _histogram_evidence(
             return None
         counter = model.counters[field_id][feature_id]
         denominator = model.sizes[field_id][feature_id]
-    elif isinstance(model, PartitionedHistogram) and field_id == 0:
-        if model.counters is None or model.sizes is None:
-            return None
-        if feature_id >= len(model.counters) or feature_id >= len(hinted_row[0]):
-            return None
-        hint = hinted_row[0][feature_id]
-        if not hint:
-            return None
-        key = hint[0]
-        counter = model.counters[feature_id].get(key)
-        denominator = model.sizes[feature_id].get(key, 0)
     else:
         return None
 
@@ -138,7 +97,6 @@ def _make_finding(
     feature_names: tuple[tuple[str, ...], ...],
     hints: tuple[tuple[tuple[int, int], ...], ...],
     model: object,
-    hinted_row: ExpandedRow,
 ) -> FeatureFinding:
     source_refs = _source_features(reference, hints)
     names: list[str] = []
@@ -169,7 +127,7 @@ def _make_finding(
         source_features=source_refs,
         feature_names=tuple(names),
         cells=cells,
-        histogram=_histogram_evidence(model, reference, hinted_row),
+        histogram=_histogram_evidence(model, reference),
     )
 
 
@@ -201,7 +159,6 @@ def detect_dataset(
                 feature_names=expansion.feature_names,
                 hints=hints,
                 model=model,
-                hinted_row=hinted_row,
             )
             for discrepancy in discrepancies
             for reference in discrepancy

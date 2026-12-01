@@ -9,13 +9,7 @@ from typing import cast
 
 from dboost_project.detect import DetectionConfig, ModelName, detect_file
 
-MODEL_NAMES: tuple[ModelName, ...] = (
-    "histogram",
-    "partitionedhistogram",
-    "gaussian",
-    "mixture",
-    "partitioned",
-)
+MODEL_NAMES: tuple[ModelName, ...] = ("histogram", "gaussian")
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -36,13 +30,10 @@ def _parser() -> argparse.ArgumentParser:
     detect.add_argument("--format", choices=("text", "json"), default="text")
     detect.add_argument("--peak-threshold", type=float, default=0.8)
     detect.add_argument("--outlier-threshold", type=float, default=0.05)
-    detect.add_argument("--jump-threshold", type=float, default=3.0)
     detect.add_argument("--max-buckets", type=int, default=8)
     detect.add_argument("--fundep-size", type=int, default=2)
     detect.add_argument("--correlation-threshold", type=float, default=0.7)
     detect.add_argument("--gaussian-tolerance", type=float, default=1.5)
-    detect.add_argument("--mixture-components", type=int, default=1)
-    detect.add_argument("--mixture-cutoff", type=float, default=0.075)
     return parser
 
 
@@ -56,13 +47,10 @@ def main(argv: list[str] | None = None) -> int:
         model=cast(ModelName, args.model),
         peak_threshold=args.peak_threshold,
         outlier_threshold=args.outlier_threshold,
-        jump_threshold=args.jump_threshold,
         max_buckets=args.max_buckets,
         fundep_size=args.fundep_size,
         corr_threshold=args.correlation_threshold,
         gaussian_tolerance=args.gaussian_tolerance,
-        mixture_components=args.mixture_components,
-        mixture_cutoff=args.mixture_cutoff,
     )
     try:
         report = detect_file(args.file, config, delimiter=args.delimiter)
