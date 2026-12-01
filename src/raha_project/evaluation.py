@@ -23,13 +23,19 @@ from raha_project.pipeline import prepare_pipeline_state, run_raha
 
 DEFAULT_DATASETS = ("hospital", "flights", "beers")
 
-# Table 8 configurations from the SIGMOD '19 Raha paper.
+# table 8 settings for the standalone dboost baseline
 DBOOST_CONFIGS = {
     "hospital": DetectionConfig(model="histogram", peak_threshold=0.9, outlier_threshold=0.1),
     "flights": DetectionConfig(model="gaussian", gaussian_tolerance=1.3),
+    "address": DetectionConfig(model="gaussian", gaussian_tolerance=1.0),
     "beers": DetectionConfig(model="histogram", peak_threshold=0.9, outlier_threshold=0.3),
+    "rayyan": DetectionConfig(model="histogram", peak_threshold=0.7, outlier_threshold=0.3),
+    "movies": DetectionConfig(model="gaussian", gaussian_tolerance=2.5),
+    "movies_1": DetectionConfig(model="gaussian", gaussian_tolerance=2.5),
+    "it": DetectionConfig(model="gaussian", gaussian_tolerance=1.0),
 }
 
+# only datasets with different clean headers need aliases
 CLEAN_COLUMN_ALIASES = {
     "hospital": {
         "ProviderNumber": "provider_number",
@@ -52,29 +58,28 @@ CLEAN_COLUMN_ALIASES = {
         "Sample": "sample",
         "Stateavg": "state_average",
     },
-}
-
-# Published reference numbers (Precision, Recall, F1) for Table 1 comparison.
-REFERENCE_RESULTS = {
-    "Paper Raha (Table 5)": {
-        "hospital": (0.94, 0.59, 0.72),
-        "flights": (0.82, 0.81, 0.81),
-        "beers": (0.99, 0.99, 0.99),
+    "beers": {
+        "beer-name": "beer_name",
+        "brewery-name": "brewery_name",
     },
-    "Repro Raha (Fig 1)": {
-        "hospital": (0.81, 0.63, 0.70),
-        "flights": (0.79, 0.88, 0.83),
-        "beers": (0.99, 1.00, 0.99),
-    },
-    "Paper dBoost (Table 5)": {
-        "hospital": (0.54, 0.45, 0.49),
-        "flights": (0.78, 0.57, 0.66),
-        "beers": (0.54, 0.56, 0.55),
-    },
-    "Repro dBoost (Fig 1)": {
-        "hospital": (0.41, 0.32, 0.36),
-        "flights": (0.76, 0.58, 0.65),
-        "beers": (0.59, 1.00, 0.75),
+    "movies_1": {
+        "Id": "id",
+        "Name": "name",
+        "Year": "year",
+        "Release Date": "release_date",
+        "Director": "director",
+        "Creator": "creator",
+        "Actors": "actors",
+        "Cast": "full_cast",
+        "Language": "language",
+        "Country": "country",
+        "Duration": "duration",
+        "RatingValue": "rating_value",
+        "RatingCount": "rating_count",
+        "ReviewCount": "review_count",
+        "Genre": "genre",
+        "Filming Locations": "filming_locations",
+        "Description": "description",
     },
 }
 
@@ -289,7 +294,7 @@ def evaluate_main_and_budget(
     base_seed=42,
     output_dir=Path("results"),
 ):
-    """Experiment 1: Raha vs. dBoost vs. Paper + 1..budget sampling convergence."""
+    """compare our raha and dboost results across labeling budgets."""
     budgets = list(range(1, budget + 1))
     summary = {}
     curves = {}
@@ -384,24 +389,6 @@ def evaluate_main_and_budget(
         dboost_prow.append(_fmt_prf(m["precision"], m["recall"], m["f1"]))
     csv_rows.append(dboost_dict)
     print_rows.append(dboost_prow)
-
-    for ref_label, ref_map in REFERENCE_RESULTS.items():
-        if not any(name in ref_map for name in ds_names):
-            continue
-        row_dict = {"Approach": ref_label}
-        p_row = [ref_label]
-        for name in ds_names:
-            if name in ref_map:
-                p, r, f1 = ref_map[name]
-                row_dict[f"{name}_P"] = f"{p:.4f}"
-                row_dict[f"{name}_R"] = f"{r:.4f}"
-                row_dict[f"{name}_F1"] = f"{f1:.4f}"
-                p_row.append(_fmt_prf(p, r, f1))
-            else:
-                row_dict[f"{name}_P"] = row_dict[f"{name}_R"] = row_dict[f"{name}_F1"] = ""
-                p_row.append("N/A")
-        csv_rows.append(row_dict)
-        print_rows.append(p_row)
 
     fieldnames = ["Approach"] + [
         f"{name}_{metric}" for name in ds_names for metric in ("P", "R", "F1")
