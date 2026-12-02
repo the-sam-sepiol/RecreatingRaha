@@ -7,9 +7,10 @@ import sys
 from pathlib import Path
 from typing import cast
 
-from dboost_project.detect import DetectionConfig, ModelName, detect_file
+from dboost_project.detect import AnalyzerName, DetectionConfig, ModelName, detect_file
 
 MODEL_NAMES: tuple[ModelName, ...] = ("histogram", "gaussian")
+ANALYZER_NAMES: tuple[AnalyzerName, ...] = ("discrete", "statistical")
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -25,6 +26,15 @@ def _parser() -> argparse.ArgumentParser:
         choices=MODEL_NAMES,
         default="histogram",
         help="model to fit (default: histogram)",
+    )
+    detect.add_argument(
+        "--analyzer",
+        choices=ANALYZER_NAMES,
+        default=None,
+        help=(
+            "analyzer to pair with the model "
+            "(default: discrete for histogram, statistical for gaussian)"
+        ),
     )
     detect.add_argument("--delimiter", default=",", help="CSV field delimiter")
     detect.add_argument("--format", choices=("text", "json"), default="text")
@@ -51,6 +61,7 @@ def main(argv: list[str] | None = None) -> int:
         fundep_size=args.fundep_size,
         corr_threshold=args.correlation_threshold,
         gaussian_tolerance=args.gaussian_tolerance,
+        analyzer=cast("AnalyzerName | None", args.analyzer),
     )
     try:
         report = detect_file(args.file, config, delimiter=args.delimiter)

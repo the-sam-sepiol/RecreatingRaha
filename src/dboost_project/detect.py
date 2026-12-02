@@ -22,6 +22,7 @@ from dboost_project.stats.analyzer import DiscreteAnalyzer, StatisticalAnalyzer
 from dboost_project.values import FeatureValue
 
 ModelName = Literal["histogram", "gaussian"]
+AnalyzerName = Literal["discrete", "statistical"]
 ExpandedRow = tuple[tuple[FeatureValue, ...], ...]
 
 
@@ -36,16 +37,28 @@ class DetectionConfig:
     fundep_size: int = 2
     corr_threshold: float = 0.7
     gaussian_tolerance: float = 1.5
+    # None keeps the historical pairing: discrete for histogram, statistical
+    # for gaussian. Set it to run either analyzer with either model.
+    analyzer: AnalyzerName | None = None
 
 
 def _make_pipeline(config: DetectionConfig) -> tuple[object, object]:
-    if config.model == "histogram":
-        analyzer = DiscreteAnalyzer(config.max_buckets, config.fundep_size)
-        return analyzer, Histogram(config.peak_threshold, config.outlier_threshold)
-    if config.model == "gaussian":
+    if config.model not in ("histogram", "gaussian"):
+        raise ValueError(f"unsupported model: {config.model!r}")
+
+    analyzer_name = config.analyzer
+    if analyzer_name is None:
+        analyzer_name = "discrete" if config.model == "histogram" else "statistical"
+    if analyzer_name == "discrete":
+        analyzer: object = DiscreteAnalyzer(config.max_buckets, config.fundep_size)
+    elif analyzer_name == "statistical":
         analyzer = StatisticalAnalyzer(config.corr_threshold)
-        return analyzer, Gaussian(config.gaussian_tolerance)
-    raise ValueError(f"unsupported model: {config.model!r}")
+    else:
+        raise ValueError(f"unsupported analyzer: {analyzer_name!r}")
+
+    if config.model == "histogram":
+        return analyzer, Histogram(config.peak_threshold, config.outlier_threshold)
+    return analyzer, Gaussian(config.gaussian_tolerance)
 
 
 def _prepend_hints(row: ExpandedRow, hints: tuple[tuple[tuple[int, int], ...], ...]) -> ExpandedRow:
